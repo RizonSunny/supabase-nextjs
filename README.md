@@ -1,36 +1,96 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Task Manager — Next.js + Supabase
 
-## Getting Started
+A simple CRUD task manager built with [Next.js](https://nextjs.org) (App Router) and [Supabase](https://supabase.com) as the database. Each task has a **title** and a **description**, and you can create, read, update, and delete tasks.
 
-First, run the development server:
+All database work is done through **Server Actions** — functions in `app/task/helper.ts` marked with `'use server'` that run on the server, never in the browser.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Tech Stack
+
+- **Next.js 16** (App Router, Server Components, Server Actions)
+- **React 19**
+- **Supabase** (`@supabase/supabase-js`)
+- **TypeScript**
+- **Tailwind CSS**
+
+## Setup
+
+### 1. Create a Supabase project
+
+1. Go to [supabase.com](https://supabase.com) and sign in.
+2. Click **New Project**, give it a name, set a database password, and choose a region.
+3. Wait for the project to finish provisioning.
+
+### 2. Create the `tasks` table
+
+In the Supabase dashboard, open the **SQL Editor** and run:
+
+```sql
+create table tasks (
+  id bigint generated always as identity primary key,
+  title text not null,
+  description text,
+  created_at timestamptz default now()
+);
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Or use the **Table Editor** UI to create a table named `tasks` with these columns:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Column        | Type          | Notes                          |
+| ------------- | ------------- | ------------------------------ |
+| `id`          | `int8`        | Primary key, auto-generated    |
+| `title`       | `text`        | Required                       |
+| `description` | `text`        | Optional                       |
+| `created_at`  | `timestamptz` | Default `now()`                |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+> The app reads tasks ordered by `created_at`, so keep that column.
 
-## Learn More
+### 3. Configure environment variables
 
-To learn more about Next.js, take a look at the following resources:
+The Supabase **anon key** is read from an environment variable. Create a `.env.local` file in the project root:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+You can find the anon key in the Supabase dashboard under **Project Settings → API**.
 
-## Deploy on Vercel
+> The Supabase project URL is currently set in `app/superbase-client.ts`. Update it there to point at your own project.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 4. Install dependencies and run
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000/task](http://localhost:3000/task) to use the task manager.
+
+## How it works
+
+| File                          | Role                                                                 |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `app/task/page.tsx`           | Server Component that lists tasks and renders the form              |
+| `app/task/helper.ts`          | **Server Actions** (`'use server'`) — all run on the server         |
+| `app/task/DeleteButton.tsx`   | Reusable button (`CustomButton`) that submits a form to an action   |
+| `app/superbase-client.ts`     | Initializes the Supabase client                                     |
+
+### Server-side helper functions
+
+The functions in `app/task/helper.ts` run **on the server**, not in the browser:
+
+- `createTask(formData)` — inserts a new task
+- `getTasks()` — reads all tasks, ordered by creation time
+- `updateTask(formData)` — updates an existing task
+- `deleteTask(formData)` — removes a task
+- `editTask(formData)` — redirects to `/task?edit=<id>` to put the form in edit mode
+
+Each one is wired to a `<form action={...}>`, so it receives a `FormData` object. After a mutation it calls `revalidatePath("/task")` (or redirects) so the list refreshes.
+
+## Scripts
+
+| Command         | Description                  |
+| --------------- | ---------------------------- |
+| `npm run dev`   | Start the dev server         |
+| `npm run build` | Build for production         |
+| `npm run start` | Run the production build     |
+| `npm run lint`  | Run ESLint                   |
